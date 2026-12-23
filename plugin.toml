@@ -1,0 +1,18 @@
+id = "ningxuyang.hibernate-nav"
+name = "Hibernate Resource Navigation"
+version = "0.1.0"
+description = "Ctrl+Click on a Hibernate <mapping resource=\"…\"/> entry opens the .hbm.xml file under the project's resource roots."
+authors = ["陕西黑心市民"]
+license = "Apache-2.0"
+change-notes = "0.1.0 — first release: Ctrl+Click or Go to Declaration on a Hibernate <mapping resource=\"…\"/> entry opens the .hbm.xml file under the project's resource roots."
+categories = ["frameworks"]
+engines.openidea = "^1.4"
+wasm = "dist/plugin.wasm"
+activation = ["on-language:xml"]
+
+[capabilities]
+required = ["project.read"]
+
+[[contributes.providers]]
+kinds = ["definition"]
+languages = ["xml"]
