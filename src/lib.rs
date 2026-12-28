@@ -1,8 +1,8 @@
-//! Resource navigation for XML configuration files in OpenIDEA.
+//! Generic resource navigation for XML configuration files in OpenIDEA.
 //!
-//! Ctrl+Click or Go to Declaration on a resource value opens its file:
-//! Hibernate `<mapping resource="…"/>`, Logic `<logic path="…"/>` and
-//! SQL `<sql path="…"/>`.
+//! Ctrl+Click or Go to Declaration on any path-like XML attribute value that names
+//! an existing project file opens that file: Logic/SQL registrations, Hibernate
+//! mappings, includes and other configuration references.
 
 mod nav;
 
@@ -28,7 +28,7 @@ impl Providers for HibernateNav {
             return Vec::new();
         };
         let start = Position::new(0, 0);
-        nav::resource_files(&project, &doc.path, reference.kind, &reference.value)
+        nav::resource_files(&project, &doc.path, &reference)
             .into_iter()
             .map(|path| Location { path, range: Range::new(start, start) })
             .collect()

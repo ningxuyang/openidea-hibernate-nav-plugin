@@ -1,37 +1,36 @@
-# Hibernate Resource Navigation for OpenIDEA
+# XML Resource Navigation for OpenIDEA
 
 An OpenIDEA plugin that makes resource references in XML configuration files navigable.
-Ctrl+Click / Go to Declaration on a resource path opens its file:
+Ctrl+Click / Go to Declaration on **any path-like attribute value that names an existing
+project file** opens that file.
 
-- **Hibernate**: `<mapping resource="…/WorkFlow.hbm.xml"/>` in `hibernate.cfg.xml`
-- **Logic**: `<logic alias="…" path="…/save.logic"/>` in `logic.xml` (`<cfg>` root)
-- **SQL**: `<sql alias="…" path="…/list.sql"/>` in `sql.xml` (`<cfg>` root)
+Examples that work without any per-tag configuration:
+
+- Logic: `<logic alias="save" path="defectBusiness/save.logic"/>` in `logic.xml` → sibling `logics/` folder
+- SQL: `<sql alias="list" path="defect/list.sql"/>` in `sql.xml` → sibling `sqls/` folder
+- Hibernate: `<mapping resource="entity/.../WorkFlow.hbm.xml"/>` → project resource root
+- Includes / other config: `<include file="common/head.xml"/>`, `<bean ... value="db.properties"/>`, `<import resource="classpath:shared/a.xml"/>`, …
 
 ## How it resolves the file
 
-**Hibernate mapping resource**
+For a path-like attribute value `<value>` in an XML element `<tag>`:
 
-1. The resource root containing the config itself (`…/src/main/resources` or `…/src/test/resources`).
-2. The project root's `src/main/resources`, then `src/test/resources`.
-3. Any module's `**/src/main/resources` / `**/src/test/resources` (via `Project.find_files`).
+1. next to the XML file: `<dir>/<tag>s/<value>`, `<dir>/<tag>/<value>`, then `<dir>/<value>`;
+2. the enclosing resource root (`…/src/main/resources` or `…/src/test/resources`):
+   `<root>/<value>`, `<root>/<tag>s/<value>`, `<root>/<tag>/<value>`;
+3. the project root and its `src/main/resources` / `src/test/resources`;
+4. any project file via `Project.find_files` (`**/<tag>s/<value>`, `**/<tag>/<value>`, `**/<value>`).
 
-**Logic / SQL path in `<cfg>` XML**
-
-1. The `logics/` or `sqls/` folder next to the XML file (`logic.xml` → `logics/`, `sql.xml` → `sqls/`).
-2. The XML file's own folder (flat layout).
-3. The enclosing resource root's `logics/` or `sqls/` folder, then the resource root itself.
-4. Any module's `logics/` or `sqls/` folder (via `Project.find_files`).
-
-When several modules match in the last step, OpenIDEA's chooser lists all of them.
-Only `<mapping resource="…">` under `hibernate-configuration` and `<logic path="…">` /
-`<sql path="…">` under `cfg` are handled; other XML, JS/TS imports and references are left
-to the IDE's own navigation.
+`classpath:` / `classpath*:` prefixes, leading `/`, and `.`/`..` segments are handled.
+When several candidates match, OpenIDEA's chooser lists all of them.
+Comments and non-path text/URL/template values are ignored; JS/TS imports and references
+are left to the IDE's own navigation.
 
 ## Capabilities
 
 - `project.read` — the plugin checks `Project.exists` / `Project.find_files` / `Project.root`
-  to turn a resource path into an existing file inside the open project. It does not read
-  file contents, write files, run processes or use the network. Requires a trusted project
+  to turn a value into an existing file inside the open project. It does not read file
+  contents, write files, run processes or use the network. Requires a trusted project
   (OpenIDEA refuses project file access otherwise).
 
 ## Build
@@ -48,14 +47,14 @@ Pack and sign with the publisher key (keep the key file secret):
 
 ```sh
 openidea-plugin pack . --key /path/to/ningxuyang.key --publisher ningxuyang
-openidea-plugin check ningxuyang.hibernate-nav-0.2.0.oiplugin
+openidea-plugin check ningxuyang.hibernate-nav-0.3.0.oiplugin
 ```
 
 ## Install
 
 - From the marketplace once listed (Settings › Plugins › Available), or
 - Settings › Plugins › gear menu › **Install Plugin from Package File…** and pick
-  `ningxuyang.hibernate-nav-0.2.0.oiplugin`, then grant `project.read`, or
+  `ningxuyang.hibernate-nav-0.3.0.oiplugin`, then grant `project.read`, or
 - Link the folder while developing with `openidea-plugin link .`.
 
 ## License

@@ -1,10 +1,10 @@
 id = "ningxuyang.hibernate-nav"
-name = "Hibernate Resource Navigation"
-version = "0.2.0"
-description = "Ctrl+Click XML config references: Hibernate <mapping resource>, Logic <logic path> in logic.xml and SQL <sql path> in sql.xml open their files."
+name = "XML Resource Navigation"
+version = "0.3.0"
+description = "Ctrl+Click path-like XML attribute values (Logic, SQL, Hibernate, includes and other config references) to open the matching project file."
 authors = ["陕西黑心市民"]
 license = "Apache-2.0"
-change-notes = "0.2.0 — Logic <logic path=\"…\"/> in logic.xml and SQL <sql path=\"…\"/> in sql.xml now open their files (relative to the sibling logics/ or sqls/ folder). 0.1.0 — Hibernate <mapping resource=\"…\"/> opens the .hbm.xml file under the project's resource roots."
+change-notes = "0.3.0 — generic XML config navigation: any path-like attribute value naming an existing project file (Logic <logic path>, SQL <sql path>, Hibernate <mapping resource>, includes, properties, …) opens it; resolves sibling <tag>s/ folders, the XML folder, resource roots, project root and any module. 0.2.0 — Logic and SQL configuration path navigation. 0.1.0 — Hibernate mapping resource navigation."
 categories = ["frameworks"]
 engines.openidea = "^1.4"
 wasm = "dist/plugin.wasm"
