@@ -1,7 +1,8 @@
-//! Hibernate mapping resource navigation for OpenIDEA.
+//! Resource navigation for XML configuration files in OpenIDEA.
 //!
-//! Ctrl+Click or Go to Declaration on a `<mapping resource="…"/>` value in
-//! `hibernate.cfg.xml` opens the `.hbm.xml` file under the project's resource roots.
+//! Ctrl+Click or Go to Declaration on a resource value opens its file:
+//! Hibernate `<mapping resource="…"/>`, Logic `<logic path="…"/>` and
+//! SQL `<sql path="…"/>`.
 
 mod nav;
 
@@ -20,14 +21,14 @@ impl Plugin for HibernateNav {
 
 impl Providers for HibernateNav {
     fn definition(&mut self, doc: &Document, at: Position) -> Vec<Location> {
-        let Some(resource) = nav::resource_reference_at(&doc.text, at) else {
+        let Some(reference) = nav::resource_reference_at(&doc.text, at) else {
             return Vec::new();
         };
         let Some(project) = host::project_of(&doc.path) else {
             return Vec::new();
         };
         let start = Position::new(0, 0);
-        nav::resource_files(&project, &doc.path, &resource)
+        nav::resource_files(&project, &doc.path, reference.kind, &reference.value)
             .into_iter()
             .map(|path| Location { path, range: Range::new(start, start) })
             .collect()
