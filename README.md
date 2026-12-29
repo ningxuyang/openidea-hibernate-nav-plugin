@@ -9,6 +9,7 @@ Examples that work without any per-tag configuration:
 - Logic: `<logic alias="save" path="defectBusiness/save.logic"/>` in `logic.xml` → sibling `logics/` folder
 - SQL: `<sql alias="list" path="defect/list.sql"/>` in `sql.xml` → sibling `sqls/` folder
 - Hibernate: `<mapping resource="entity/.../WorkFlow.hbm.xml"/>` → project resource root
+- Java class names: `<plugin alias="safecheckUtils" class="com.af.v4.safecheck.utils.SafecheckUtils"/>` in `plugins.xml` → matching `.java` source file (supports `Outer$Inner` → `Outer.java`)
 - Includes / other config: `<include file="common/head.xml"/>`, `<bean ... value="db.properties"/>`, `<import resource="classpath:shared/a.xml"/>`, …
 
 ## How it resolves the file
@@ -22,6 +23,12 @@ For a path-like attribute value `<value>` in an XML element `<tag>`:
 4. any project file via `Project.find_files` (`**/<tag>s/<value>`, `**/<tag>/<value>`, `**/<value>`).
 
 `classpath:` / `classpath*:` prefixes, leading `/`, and `.`/`..` segments are handled.
+
+Java class names (`com.acme.Foo`, `com.acme.Outer$Inner`) resolve to `com/acme/Foo.java`
+first in the source root matching the XML config's module (`src/main/resources` →
+`src/main/java`, `src/test/resources` → `src/test/java`), then the project root's source
+roots, then any module's `src/main/java` / `src/test/java` or matching `.java` file.
+
 When several candidates match, OpenIDEA's chooser lists all of them.
 Comments and non-path text/URL/template values are ignored; JS/TS imports and references
 are left to the IDE's own navigation.

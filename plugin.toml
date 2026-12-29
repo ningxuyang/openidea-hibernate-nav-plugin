@@ -1,10 +1,10 @@
 id = "ningxuyang.hibernate-nav"
 name = "XML Resource Navigation"
-version = "0.3.0"
-description = "Ctrl+Click path-like XML attribute values (Logic, SQL, Hibernate, includes and other config references) to open the matching project file."
+version = "0.4.0"
+description = "Ctrl+Click path-like XML attribute values or Java class names (e.g. plugins.xml class='...') to open the matching source file."
 authors = ["陕西黑心市民"]
 license = "Apache-2.0"
-change-notes = "0.3.0 — generic XML config navigation: any path-like attribute value naming an existing project file (Logic <logic path>, SQL <sql path>, Hibernate <mapping resource>, includes, properties, …) opens it; resolves sibling <tag>s/ folders, the XML folder, resource roots, project root and any module. 0.2.0 — Logic and SQL configuration path navigation. 0.1.0 — Hibernate mapping resource navigation."
+change-notes = "0.4.0 — Java class names in XML (e.g. <plugin class=\"com.acme.Foo\"/>, inner classes with $) open their .java source file under the matching module/project source root or any module. 0.3.0 — generic XML config navigation. 0.2.0 — Logic and SQL configuration path navigation. 0.1.0 — Hibernate mapping resource navigation."
 categories = ["frameworks"]
 engines.openidea = "^1.4"
 wasm = "dist/plugin.wasm"

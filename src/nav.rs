@@ -105,8 +105,17 @@ pub fn resource_reference_at(text: &str, at: Position) -> Option<ResourceRef> {
 /// 3. the project root and its `src/main|test/resources`;
 /// 4. any project file matching `**/<tag>s/<value>` or `**/<value>`.
 pub fn resource_files(project: &Project, doc_path: &str, reference: &ResourceRef) -> Vec<String> {
-    let value = normalized_value(&reference.value);
     let path = doc_path.replace('\\', "/");
+    if looks_like_java_name(&reference.value) {
+        let found = java_files(project, &path, reference.value.trim());
+        if !found.is_empty() {
+            return found;
+        }
+    }
+    if !looks_like_path(&reference.value) {
+        return Vec::new();
+    }
+    let value = normalized_value(&reference.value);
     let dir = path.rsplit_once('/').map(|(dir, _)| dir).unwrap_or("");
     let tag = reference.tag.trim();
     let mut sibling = Vec::new();
@@ -160,6 +169,81 @@ pub fn resource_files(project: &Project, doc_path: &str, reference: &ResourceRef
     hits
 }
 
+/// The existing Java source files `class_name` names, by convention and then by search.
+///
+/// A fully-qualified class name (`com.acme.Foo`, `com.acme.Outer$Inner`) is looked up
+/// in the source root matching the XML config's module, the project's `src/main|test/java`,
+/// then any module's standard source folders and finally any matching `.java` file.
+fn java_files(project: &Project, doc_path: &str, class_name: &str) -> Vec<String> {
+    let mut segments: Vec<&str> = class_name.split('.').collect();
+    if segments.len() < 2 {
+        return Vec::new();
+    }
+    let last = segments.len() - 1;
+    let outer = segments[last].split('$').next().unwrap_or(segments[last]);
+    segments[last] = outer;
+    let rel = format!("{}.java", segments.join("/"));
+
+    let mut tiers: Vec<Vec<String>> = Vec::new();
+    if let Some(root) = enclosing_resource_root(doc_path) {
+        let module = if let Some(base) = root.strip_suffix("/src/main/resources") {
+            Some((base, "main"))
+        } else {
+            root.strip_suffix("/src/test/resources").map(|base| (base, "test"))
+        };
+        if let Some((base, kind)) = module {
+            let prefix = if base.is_empty() { "" } else { base };
+            tiers.push(vec![format!("{prefix}/src/{kind}/java/{rel}")]);
+            let other = if kind == "main" { "test" } else { "main" };
+            tiers.push(vec![format!("{prefix}/src/{other}/java/{rel}")]);
+        }
+    }
+    if let Ok(root) = project.root() {
+        let root = root.replace('\\', "/");
+        let root = root.trim_end_matches('/');
+        tiers.push(vec![format!("{root}/src/main/java/{rel}")]);
+        tiers.push(vec![format!("{root}/src/test/java/{rel}")]);
+    }
+    for tier in &tiers {
+        let found = existing(project, tier);
+        if !found.is_empty() {
+            return found;
+        }
+    }
+    let mut hits = Vec::new();
+    for glob in [format!("**/src/main/java/{rel}"), format!("**/src/test/java/{rel}"), format!("**/{rel}")] {
+        if let Ok(paths) = project.find_files(&glob, 32) {
+            for file in paths {
+                if !hits.contains(&file) {
+                    hits.push(file);
+                }
+            }
+        }
+    }
+    hits
+}
+
+/// Whether `value` is a dotted Java class name (`com.acme.Foo`, `com.acme.Outer$Inner`).
+fn looks_like_java_name(value: &str) -> bool {
+    let value = value.trim();
+    if value.len() > 260 || value.contains(['/', '\\', ':', '#']) {
+        return false;
+    }
+    let mut segments = 0usize;
+    for segment in value.split('.') {
+        segments += 1;
+        let mut chars = segment.chars();
+        let Some(first) = chars.next() else { return false };
+        if !(first.is_alphabetic() || first == '_' || first == '$') {
+            return false;
+        }
+        if !chars.all(|c| c.is_alphanumeric() || c == '_' || c == '$') {
+            return false;
+        }
+    }
+    segments >= 2
+}
+
 /// `value` without `classpath:` prefixes, leading slashes, or `.` / `..` segments.
 fn normalized_value(value: &str) -> String {
     let trimmed = value.trim();
@@ -208,7 +292,7 @@ fn local_name(name: &str) -> &str {
     name.rsplit(':').next().unwrap_or(name)
 }
 
-/// Whether `value` could name a project file rather than prose, a URL or an expression.
+/// Whether `value` could name a project file or Java class rather than prose/URL/expression.
 fn looks_like_reference(value: &str) -> bool {
     let value = value.trim();
     if value.is_empty() || value.len() > 260 {
@@ -226,6 +310,11 @@ fn looks_like_reference(value: &str) -> bool {
     {
         return false;
     }
+    looks_like_path(value) || looks_like_java_name(value)
+}
+
+/// Whether `value` looks like a relative path or a file name with an extension.
+fn looks_like_path(value: &str) -> bool {
     let path = value.strip_prefix("classpath*:").or_else(|| value.strip_prefix("classpath:")).unwrap_or(value);
     let path = path.trim_start_matches('/');
     if path.is_empty() || path.contains('\\') || path.contains(':') {
@@ -236,7 +325,7 @@ fn looks_like_reference(value: &str) -> bool {
     }
     // A relative path (`dir/file`) or a file name with an extension (`file.logic`).
     path.contains('/')
-        || path.rsplit_once('.').is_some_and(|(stem, extension)| !stem.is_empty() && !extension.is_empty() && extension.len() <= 16)
+        || path.rsplit_once('.').is_some_and(|(stem, extension)| !stem.is_empty() && !extension.is_empty() && extension.len() <= 24)
 }
 
 /// The `…/src/main/resources` or `…/src/test/resources` root containing `path`.
@@ -349,16 +438,62 @@ mod tests {
         let shared = "/p/conf/common/head.xml";
         let parent = "/p/shared/up.xml";
         let project_file = "/p/config/application.yml";
+        let properties = "/p/conf/db.properties";
         host.add_file(report, "");
         host.add_file(shared, "");
         host.add_file(parent, "");
         host.add_file(project_file, "");
+        host.add_file(properties, "");
         let doc = "/p/conf/main.xml";
         let project = openidea_plugin::host::project_of(doc).unwrap();
         assert_eq!(resource_files(&project, doc, &ref_of("report", "daily.rpt")), [report]);
         assert_eq!(resource_files(&project, doc, &ref_of("include", "common/head.xml")), [shared]);
         assert_eq!(resource_files(&project, doc, &ref_of("include", "../shared/up.xml")), [parent]);
         assert_eq!(resource_files(&project, doc, &ref_of("property", "config/application.yml")), [project_file]);
+        assert_eq!(resource_files(&project, doc, &ref_of("property", "db.properties")), [properties]);
+    }
+
+    #[test]
+    fn reads_and_resolves_java_class_names_in_plugins_xml() {
+        let host = MockHost::install();
+        host.set_project_root(Some("/p"));
+        let base = "/p/app/src/main/resources";
+        let doc = format!("{base}/plugins.xml");
+        let java = "/p/app/src/main/java/com/af/v4/safecheck/utils/SafecheckUtils.java";
+        let long = "/p/app/src/main/java/com/af/v4/safecheck/utils/VerificationCodeParamMD5.java";
+        host.add_file(java, "");
+        host.add_file(long, "");
+        let text = "<cfg>\n<plugin alias='safecheckUtils' class='com.af.v4.safecheck.utils.SafecheckUtils'/>\n<plugin alias='md5' class='com.af.v4.safecheck.utils.VerificationCodeParamMD5'/>\n</cfg>";
+        let short = reference_at(text, "SafecheckUtils").unwrap();
+        assert_eq!((short.tag.as_str(), short.attribute.as_str()), ("plugin", "class"));
+        assert_eq!(short.value, "com.af.v4.safecheck.utils.SafecheckUtils");
+        let project = openidea_plugin::host::project_of(&doc).unwrap();
+        assert_eq!(resource_files(&project, &doc, &short), [java]);
+        let long_ref = reference_at(text, "VerificationCodeParamMD5").unwrap();
+        assert_eq!(resource_files(&project, &doc, &long_ref), [long]);
+    }
+
+    #[test]
+    fn java_classes_resolve_inner_classes_project_root_and_other_modules() {
+        let host = MockHost::install();
+        host.set_project_root(Some("/p"));
+        let doc = "/p/app/src/main/resources/plugins.xml";
+        let outer = "/p/app/src/main/java/com/acme/Outer.java";
+        host.add_file(outer, "");
+        let project = openidea_plugin::host::project_of(doc).unwrap();
+        assert_eq!(resource_files(&project, doc, &ref_of("plugin", "com.acme.Outer$Inner")), [outer]);
+
+        let root_doc = "/p/src/main/resources/plugins.xml";
+        let foo = "/p/src/main/java/com/acme/Foo.java";
+        host.add_file(foo, "");
+        let project = openidea_plugin::host::project_of(root_doc).unwrap();
+        assert_eq!(resource_files(&project, root_doc, &ref_of("plugin", "com.acme.Foo")), [foo]);
+
+        let far = "/p/core/src/main/java/com/af/Bar.java";
+        host.add_file(far, "");
+        let conf_doc = "/p/conf/plugins.xml";
+        let project = openidea_plugin::host::project_of(conf_doc).unwrap();
+        assert_eq!(resource_files(&project, conf_doc, &ref_of("plugin", "com.af.Bar")), [far]);
     }
 
     #[test]
